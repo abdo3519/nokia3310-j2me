@@ -26,7 +26,7 @@ FATIHA = "\u0627\u0644\u062d\u0645\u062f \u0644\u0644\u0647 \u0631\u0628 \u0627\
 MARKS = "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f\u064c \u0643\u0650\u062a\u064e\u0627\u0628\u064b\u0627"
 
 STRIP_WIDTH = 232
-SAMPLES = ((BASMALA, 25), (FATIHA, 21), (MARKS, 21))
+SAMPLES = ((BASMALA, 22), (FATIHA, 19), (MARKS, 19))
 GAP = 5
 
 HAS_RAQM = features.check("raqm")
@@ -64,7 +64,15 @@ def render_line(text, size):
 
 
 def build_strip(path):
+    limit = STRIP_WIDTH - 8
     rows = [render_line(text, size) for text, size in SAMPLES]
+    fitted = []
+    for row in rows:
+        if row.width > limit:
+            scale = float(limit) / row.width
+            row = row.resize((limit, max(1, int(row.height * scale))), Image.LANCZOS)
+        fitted.append(row)
+    rows = fitted
     height = sum(row.height for row in rows) + GAP * (len(rows) + 1)
     img = Image.new("RGBA", (STRIP_WIDTH, height), (0, 0, 0, 0))
     y = GAP
