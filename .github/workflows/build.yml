@@ -32,6 +32,17 @@ jobs:
       - name: Generate bitmap assets
         run: python tools/make_assets.py probe
 
+      - name: Regenerate form table
+        run: |
+          python tools/gen_forms.py
+          git diff --exit-code core/src/ar/Forms.java
+
+      - name: Shaper test
+        run: |
+          mkdir -p build/test
+          javac -encoding UTF-8 -source 8 -target 8 -d build/test core/src/ar/*.java tools/ShapeTest.java
+          java -cp build/test ShapeTest
+
       - name: Build probe
         run: ./tools/build.sh probe
 
