@@ -43,6 +43,12 @@ jobs:
           javac -encoding UTF-8 -source 8 -target 8 -d build/test core/src/ar/*.java tools/ShapeTest.java
           java -cp build/test ShapeTest
 
+      - name: Quran codec test
+        run: |
+          mkdir -p build/test
+          javac -encoding UTF-8 -source 8 -target 8 -d build/test core/src/ar/*.java tools/CodecTest.java
+          java -cp build/test CodecTest testdata
+
       - name: Build probe
         run: ./tools/build.sh probe
 
