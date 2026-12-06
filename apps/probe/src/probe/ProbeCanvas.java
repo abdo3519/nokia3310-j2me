@@ -91,7 +91,7 @@ public class ProbeCanvas extends Canvas {
             kv("height", small.getHeight() + " / " + medium.getHeight() + " / " + large.getHeight());
             kv("latin w", String.valueOf(small.stringWidth("Nokia 3310")));
             kv("arabic w", String.valueOf(small.stringWidth(BASMALA)));
-            kv("arabic ch", small.charWidth('\u0628') + " / " + small.charWidth(0x0628));
+            kv("arabic ch", small.charWidth('\u0628') + " / " + small.charWidth((char) 0xFE91));
             kv("png strip", arabicStrip == null ? "FAIL" : arabicStrip.getWidth() + "x" + arabicStrip.getHeight());
 
             section("OPTIONAL APIS");
