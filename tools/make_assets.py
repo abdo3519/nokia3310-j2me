@@ -1,31 +1,79 @@
 #!/usr/bin/env python3
 """Generate on-device bitmap assets (icon + a pre-shaped Arabic sample strip).
 
-The sample strip exists to settle one question on real hardware: does the phone's
-own font render Arabic, or do we have to ship bitmaps? It is shaped here with
-arabic-reshaper + python-bidi, which is the same pipeline the real glyph atlas
-will use.
+Rendering path
+--------------
+Preferred: Pillow built with libraqm, which gives real HarfBuzz shaping, GPOS
+mark positioning and the Unicode bidi algorithm. All CI wheels have it.
+
+Fallback: arabic-reshaper + python-bidi, for hosts whose Pillow lacks raqm
+(typical for a hand-built Pillow). Shaping is cruder but still usable.
+
+The sample strip exists to settle one question on real hardware: does the
+phone's own font draw Arabic, or must we ship bitmaps? It is rendered by the
+same pipeline the real glyph atlas will use.
 """
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
-import arabic_reshaper
-from bidi.algorithm import get_display
+from PIL import Image, ImageDraw, ImageFont, features
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_PATH = os.path.join(ROOT, "tools", "fonts", "Amiri-Regular.ttf")
 
 BASMALA = "\u0628\u0633\u0645 \u0627\u0644\u0644\u0647 \u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645"
 FATIHA = "\u0627\u0644\u062d\u0645\u062f \u0644\u0644\u0647 \u0631\u0628 \u0627\u0644\u0639\u0627\u0644\u0645\u064a\u0646"
-HARAKAT = "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f\u064c \u0643\u0650\u062a\u064e\u0627\u0628\u064b\u0627"
+MARKS = "\u0645\u064f\u062d\u064e\u0645\u064e\u0651\u062f\u064c \u0643\u0650\u062a\u064e\u0627\u0628\u064b\u0627"
 
 STRIP_WIDTH = 232
-STRIP_SAMPLES = ((BASMALA, 24), (FATIHA, 21), (HARAKAT, 21))
+SAMPLES = ((BASMALA, 25), (FATIHA, 21), (MARKS, 21))
+GAP = 5
+
+HAS_RAQM = features.check("raqm")
 
 
-def shape(text):
-    return get_display(arabic_reshaper.reshape(text))
+def font_at(size):
+    if HAS_RAQM:
+        return ImageFont.truetype(FONT_PATH, size, layout_engine=ImageFont.Layout.RAQM)
+    return ImageFont.truetype(FONT_PATH, size)
+
+
+def visual(text):
+    """Fallback shaping only: reshape to presentation forms, then reorder to visual LTR."""
+    import arabic_reshaper
+    from bidi.algorithm import get_display
+    config = {"delete_harakat": False, "support_ligatures": True}
+    reshaped = arabic_reshaper.reshape(text, configuration=config)
+    return get_display(reshaped, base_dir="R")
+
+
+def render_line(text, size):
+    """Render one line on a scratch canvas and crop to its ink box."""
+    font = font_at(size)
+    scratch = Image.new("RGBA", (420, size * 3), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(scratch)
+    if HAS_RAQM:
+        draw.text((10, 8), text, font=font, fill=(255, 255, 255, 255),
+                  direction="rtl", language="ar")
+    else:
+        draw.text((10, 8), visual(text), font=font, fill=(255, 255, 255, 255))
+    box = scratch.getbbox()
+    if box is None:
+        raise SystemExit("empty render for: %r" % text)
+    return scratch.crop(box)
+
+
+def build_strip(path):
+    rows = [render_line(text, size) for text, size in SAMPLES]
+    height = sum(row.height for row in rows) + GAP * (len(rows) + 1)
+    img = Image.new("RGBA", (STRIP_WIDTH, height), (0, 0, 0, 0))
+    y = GAP
+    for row in rows:
+        x = STRIP_WIDTH - 4 - row.width
+        img.alpha_composite(row, (max(0, x), y))
+        y += row.height + GAP
+    img.save(path, "PNG")
+    return img.size
 
 
 def build_icon(path):
@@ -38,28 +86,6 @@ def build_icon(path):
     return img.size
 
 
-def build_strip(path):
-    rows = []
-    for text, size in STRIP_SAMPLES:
-        font = ImageFont.truetype(FONT_PATH, size)
-        visual = shape(text)
-        box = font.getbbox(visual)
-        rows.append((visual, font, box))
-
-    pad = 3
-    height = sum((box[3] - box[1]) + 7 for _, _, box in rows) + pad
-    img = Image.new("RGBA", (STRIP_WIDTH, height), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    y = pad
-    for visual, font, box in rows:
-        width = box[2] - box[0]
-        d.text((STRIP_WIDTH - 4 - width - box[0], y - box[1]), visual,
-               font=font, fill=(255, 255, 255, 255))
-        y += (box[3] - box[1]) + 7
-    img.save(path, "PNG")
-    return img.size
-
-
 def main():
     app = sys.argv[1] if len(sys.argv) > 1 else "probe"
     res = os.path.join(ROOT, "apps", app, "res")
@@ -68,6 +94,7 @@ def main():
         print("missing font: %s (run tools/get-libs.sh)" % FONT_PATH)
         return 1
 
+    print("shaping engine: %s" % ("raqm (harfbuzz)" if HAS_RAQM else "arabic-reshaper fallback"))
     icon = build_icon(os.path.join(res, "icon.png"))
     strip = build_strip(os.path.join(res, "arabic.png"))
     print("icon.png   %dx%d" % icon)
