@@ -1,0 +1,6 @@
+build/
+dist/
+lib/*.jar
+tools/fonts/
+apps/*/res/*.png
+*.log

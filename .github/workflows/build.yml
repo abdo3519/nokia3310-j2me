@@ -1,0 +1,49 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: probe MIDlet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 8 (WTK-style bootclasspath build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pillow arabic-reshaper python-bidi
+          chmod +x tools/*.sh
+          ./tools/get-libs.sh
+
+      - name: Generate bitmap assets
+        run: python tools/make_assets.py probe
+
+      - name: Build probe
+        run: ./tools/build.sh probe
+
+      - name: Show toolchain versions
+        run: |
+          javac -version
+          java -version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-midlet
+          path: |
+            dist/probe.jar
+            dist/probe.jad
+          if-no-files-found: error
