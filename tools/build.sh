@@ -20,7 +20,7 @@ done
 rm -rf "$BUILD"
 mkdir -p "$BUILD/classes" "$DIST"
 
-SRC=$(find "$ROOT/apps/$APP/src" "$ROOT/core/src" -name '*.java' 2>/dev/null | sort)
+SRC=$(find "$ROOT/apps/$APP/src" "$ROOT/core/src" -name '*.java' 2>/dev/null || true)
 [ -n "$SRC" ] || { echo "no sources for app '$APP'" >&2; exit 1; }
 echo "== sources"; echo "$SRC" | sed "s|$ROOT/||;s/^/   /"
 
@@ -61,8 +61,11 @@ EOF
 grep -E '^(Note|Warning)' "$BUILD/proguard.log" | sed 's/^/   /' || true
 echo "   ok"
 
+echo "== cldc normalise"
+"$PYTHON" "$ROOT/tools/cldc_downgrade.py" "$BUILD/proguard.jar" "$BUILD/cldc.jar" | sed 's/^/   /'
+
 echo "== package"
-"$PYTHON" "$ROOT/tools/package.py" --app "$APP" --classes "$BUILD/proguard.jar" --dist "$DIST" \
+"$PYTHON" "$ROOT/tools/package.py" --app "$APP" --classes "$BUILD/cldc.jar" --dist "$DIST" \
   | sed 's/^/   /'
 
 echo "== verify"
