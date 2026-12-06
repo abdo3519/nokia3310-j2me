@@ -70,3 +70,6 @@ echo "== package"
 
 echo "== verify"
 "$PYTHON" "$ROOT/tools/verify_jar.py" "$DIST/$APP.jar" | sed 's/^/   /'
+
+echo "== verify self-test"
+"$PYTHON" "$ROOT/tools/gate_selftest.py" "$DIST/$APP.jar" | sed 's/^/   /'
