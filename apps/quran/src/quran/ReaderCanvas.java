@@ -38,6 +38,7 @@ final class ReaderCanvas extends Canvas {
     private String title = "";
     private String toast;
     private Timer timer;
+    private int savedAyah;
 
     ReaderCanvas(QuranMidlet app, Store store, BitmapFont font) {
         this.app = app;
@@ -66,6 +67,7 @@ final class ReaderCanvas extends Canvas {
         top = Math.max(0, line);
         measure();
         updateTitle();
+        savedAyah = currentAyah();
     }
 
     private void updateTitle() {
@@ -150,6 +152,14 @@ final class ReaderCanvas extends Canvas {
         store.surah = library.getSurah();
         store.line = top;
         store.script = library.getScript();
+        int ayah = currentAyah();
+        if (ayah != savedAyah) {
+            // Save when the ayah changes rather than on every line: it keeps the
+            // resume point honest even if the phone kills the MIDlet without
+            // calling pauseApp, without writing flash on every keypress.
+            savedAyah = ayah;
+            store.save();
+        }
     }
 
     protected void paint(Graphics g) {
