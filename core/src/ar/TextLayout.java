@@ -15,6 +15,8 @@ package ar;
 public final class TextLayout {
 
     public static final char AYAH = '\u0000';
+    /** End of the surah stream; anything after it is padding. */
+    public static final char END = '\u0001';
 
     private final BitmapFont font;
     private final int width;
@@ -23,10 +25,13 @@ public final class TextLayout {
 
     private String[] tokens = new String[128];
     private int[] measures = new int[128];
+    private int[] tokenAyah = new int[128];
     private int tokenCount;
 
     private int[] lines = new int[64];
+    private int[] lineAyah = new int[32];
     private int lineCount;
+    private int lastAyah;
 
     /**
      * @param lineStep vertical pitch in pixels, or 0 to use the atlas envelope,
@@ -46,33 +51,87 @@ public final class TextLayout {
     public void setText(String text) {
         tokenCount = 0;
         lineCount = 0;
+        lastAyah = 1;
         int i = 0;
         while (i < text.length()) {
             char ch = text.charAt(i);
+            if (ch == END) {
+                break;
+            }
             if (ch == AYAH) {
                 i++;
+                int number = 0;
                 StringBuffer marker = new StringBuffer("(");
                 while (i < text.length()) {
                     char digit = text.charAt(i);
                     if (digit < '0' || digit > '9') {
                         break;
                     }
+                    number = number * 10 + (digit - '0');
                     marker.append(digit);
                     i++;
                 }
                 marker.append(')');
-                add(marker.toString());
+                if (number > 0) {
+                    lastAyah = number;
+                }
+                add(marker.toString(), lastAyah);
             } else if (ch == ' ') {
                 i++;
             } else {
                 int start = i;
-                while (i < text.length() && text.charAt(i) != ' ' && text.charAt(i) != AYAH) {
+                while (i < text.length() && text.charAt(i) != ' '
+                        && text.charAt(i) != AYAH && text.charAt(i) != END) {
                     i++;
                 }
-                add(text.substring(start, i));
+                add(text.substring(start, i), lastAyah);
             }
         }
         wrap();
+    }
+
+    /** Ayah number the given line starts in, 1-based. */
+    public int getAyah(int line) {
+        if (line < 0) {
+            line = 0;
+        }
+        if (line >= lineCount) {
+            line = lineCount - 1;
+        }
+        return line >= 0 ? lineAyah[line] : 1;
+    }
+
+    /** First line of the given ayah, or 0 when it is past the end. */
+    public int lineOfAyah(int ayah) {
+        int found = 0;
+        for (int i = 0; i < lineCount; i++) {
+            if (lineAyah[i] <= ayah) {
+                found = i;
+            } else {
+                break;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Clusters in this text that the atlas has no bitmap for.
+     *
+     * A missing cluster is drawn as nothing, which looks like a typo in the
+     * Quran rather than a build problem, so the reader checks this once per
+     * surah and the build checks it for every surah.
+     */
+    public int missingClusters() {
+        int missing = 0;
+        for (int i = 0; i < tokenCount; i++) {
+            ArabicShaper.Cell[] cells = ArabicShaper.shape(tokens[i]);
+            for (int c = 0; c < cells.length; c++) {
+                if (font.lookup(cells[c].glyph, cells[c].marks, cells[c].markCount) < 0) {
+                    missing++;
+                }
+            }
+        }
+        return missing;
     }
 
     public int getLineCount() {
@@ -145,17 +204,22 @@ public final class TextLayout {
         return lineWidth(cells);
     }
 
-    private void add(String token) {
+    private void add(String token, int ayah) {
         if (tokenCount == tokens.length) {
-            String[] wider = new String[tokens.length * 2];
-            int[] widerMeasures = new int[tokens.length * 2];
+            int size = tokens.length * 2;
+            String[] wider = new String[size];
+            int[] widerMeasures = new int[size];
+            int[] widerAyah = new int[size];
             System.arraycopy(tokens, 0, wider, 0, tokens.length);
             System.arraycopy(measures, 0, widerMeasures, 0, measures.length);
+            System.arraycopy(tokenAyah, 0, widerAyah, 0, tokenAyah.length);
             tokens = wider;
             measures = widerMeasures;
+            tokenAyah = widerAyah;
         }
         tokens[tokenCount] = token;
         measures[tokenCount] = measure(token);
+        tokenAyah[tokenCount] = ayah;
         tokenCount++;
     }
 
@@ -182,8 +246,14 @@ public final class TextLayout {
             System.arraycopy(lines, 0, wider, 0, lines.length);
             lines = wider;
         }
+        if (lineCount >= lineAyah.length) {
+            int[] wider = new int[lineAyah.length * 2];
+            System.arraycopy(lineAyah, 0, wider, 0, lineAyah.length);
+            lineAyah = wider;
+        }
         lines[lineCount * 2] = first;
         lines[lineCount * 2 + 1] = last;
+        lineAyah[lineCount] = first < tokenCount ? tokenAyah[first] : 1;
         lineCount++;
     }
 }

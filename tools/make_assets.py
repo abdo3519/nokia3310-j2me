@@ -104,9 +104,10 @@ def main():
 
     print("shaping engine: %s" % ("raqm (harfbuzz)" if HAS_RAQM else "arabic-reshaper fallback"))
     icon = build_icon(os.path.join(res, "icon.png"))
-    strip = build_strip(os.path.join(res, "arabic.png"))
     print("icon.png   %dx%d" % icon)
-    print("arabic.png %dx%d" % strip)
+    if app == "probe":
+        strip = build_strip(os.path.join(res, "arabic.png"))
+        print("arabic.png %dx%d" % strip)
     return 0
 
 

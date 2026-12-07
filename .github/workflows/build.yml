@@ -122,3 +122,58 @@ jobs:
             core/res/atlas.bin
             build/proof/*.png
           if-no-files-found: error
+
+  quran:
+    name: quran MIDlet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+          chmod +x tools/*.sh
+          ./tools/get-libs.sh
+
+      # The surah table is generated, so a stale one means the committed file
+      # and the metadata disagree. Comparing catches an edit that was not
+      # regenerated.
+      - name: Surah table
+        run: |
+          python tools/gen_surahs.py
+          git diff --exit-code apps/quran/src/quran/Surahs.java
+
+      - name: Icon
+        run: python tools/make_assets.py quran
+
+      # Lays out all 114 surahs in both scripts and fails on a missing glyph, an
+      # overflowing line, or ayah bookkeeping that drifts.
+      - name: Reader check
+        run: |
+          mkdir -p build/check
+          javac -encoding UTF-8 -source 8 -target 8 -d build/check \
+            core/src/ar/*.java tools/ReaderCheck.java
+          java -cp build/check ReaderCheck .
+
+      - name: Build quran MIDlet
+        run: ./tools/build.sh quran
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quran-midlet
+          path: |
+            dist/quran.jar
+            dist/quran.jad
+          if-no-files-found: error
