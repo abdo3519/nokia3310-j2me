@@ -340,6 +340,35 @@ public final class ArabicShaper {
         for (int i = 0; i < count; i++) {
             visual[i] = cells[count - 1 - i];
         }
+        // Numbers and ASCII punctuation keep their own left-to-right order, so an
+        // ayah marker reads "(12)" rather than ")12(". Only Arabic runs mirror.
+        int i = 0;
+        while (i < count) {
+            if (isRightToLeft(visual[i].base)) {
+                i++;
+                continue;
+            }
+            int start = i;
+            while (i < count && !isRightToLeft(visual[i].base)) {
+                i++;
+            }
+            for (int a = start, b = i - 1; a < b; a++, b--) {
+                Cell swap = visual[a];
+                visual[a] = visual[b];
+                visual[b] = swap;
+            }
+        }
         return visual;
+    }
+
+    private static boolean isRightToLeft(int cp) {
+        if (cp == ' ') {
+            return true;
+        }
+        if (cp >= 0x0660 && cp <= 0x0669) {
+            return false;   // Arabic-Indic digits still read left to right
+        }
+        return (cp >= 0x0600 && cp <= 0x06FF)
+                || (cp >= 0xFB50 && cp <= 0xFEFF);
     }
 }

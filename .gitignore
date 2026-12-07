@@ -4,3 +4,5 @@ lib/*.jar
 tools/fonts/
 apps/*/res/*.png
 *.log
+__pycache__/
+*.pyc

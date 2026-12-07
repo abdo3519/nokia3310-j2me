@@ -64,3 +64,61 @@ jobs:
             dist/probe.jar
             dist/probe.jad
           if-no-files-found: error
+
+  typography:
+    name: text engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+          chmod +x tools/*.sh
+          ./tools/get-libs.sh
+
+      # Fails if any mark in the corpus has no GPOS anchor: an unanchored mark
+      # still produces pixels, it just lands a line too high, and that is the
+      # kind of bug no pixel comparison catches.
+      - name: Build glyph atlas
+        run: python tools/make_atlas.py --em 19 --bits 2
+
+      - name: Atlas header
+        run: python tools/atlas_info.py core/res/atlas.bin
+
+      - name: Compile text engine
+        run: |
+          mkdir -p build/proof
+          javac -encoding UTF-8 -source 8 -target 8 -d build/proof \
+            core/src/ar/*.java tools/ProofPage.java tools/RenderWords.java tools/ShapeTest.java
+
+      - name: Shaper test
+        run: java -cp build/proof ShapeTest
+
+      - name: Proof pages
+        run: |
+          for spec in "0 1" "0 2" "1 1" "1 18"; do
+            set -- $spec
+            java -Dapp.root=. -cp build/proof ProofPage $1 $2 240 320 \
+              build/proof/s$2_script$1.png 0 2
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: text-proof
+          path: |
+            core/res/atlas.bin
+            build/proof/*.png
+          if-no-files-found: error

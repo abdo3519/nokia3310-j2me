@@ -1,0 +1,4 @@
+# Build-time only: rasterise the glyph atlas from the Amiri sources.
+# Pinned so a rebuild produces the same pixels on every machine.
+pillow==13.0.0
+fonttools==4.69.1

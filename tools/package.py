@@ -24,6 +24,24 @@ def read_conf(path):
     return conf
 
 
+def write_resources(zout, res_dir):
+    """Add a resource tree to the JAR, keeping the directory layout.
+
+    .bin and .png payloads are already compact, so they are STOREd rather than
+    deflated: the handset then reads them straight out of the JAR instead of
+    spending its cycles inflating 700 KB on every launch.
+    """
+    if not os.path.isdir(res_dir):
+        return
+    for base, _, files in os.walk(res_dir):
+        for name in sorted(files):
+            path = os.path.join(base, name)
+            arcname = os.path.relpath(path, res_dir).replace(os.sep, "/")
+            method = zipfile.ZIP_STORED if name.endswith((".bin", ".png")) \
+                else zipfile.ZIP_DEFLATED
+            zout.write(path, arcname=arcname, compress_type=method)
+
+
 def wrap_manifest(attributes):
     """JAR manifest: max 72 bytes per physical line, continuations start with a space."""
     out = []
@@ -74,11 +92,8 @@ def main():
 
     with zipfile.ZipFile(jar_path, "w", zipfile.ZIP_DEFLATED) as zout:
         zout.writestr("META-INF/MANIFEST.MF", wrap_manifest(manifest_attrs))
-        if os.path.isdir(res_dir):
-            for name in sorted(os.listdir(res_dir)):
-                path = os.path.join(res_dir, name)
-                if os.path.isfile(path):
-                    zout.write(path, arcname=name)
+        write_resources(zout, os.path.join(ROOT, "core", "res"))
+        write_resources(zout, res_dir)
         with zipfile.ZipFile(args.classes) as cin:
             for info in cin.infolist():
                 if info.is_dir():
