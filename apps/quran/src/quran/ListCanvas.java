@@ -62,6 +62,11 @@ abstract class ListCanvas extends Canvas {
         return Math.max(1, (getHeight() - header() - footer()) / ink.step());
     }
 
+    private int screenWidth() {
+        int width = getWidth();
+        return width < 60 ? 240 : width;
+    }
+
     private void clampScroll() {
         if (selected < top) {
             top = selected;
@@ -75,7 +80,7 @@ abstract class ListCanvas extends Canvas {
     }
 
     protected void paint(Graphics g) {
-        int width = getWidth();
+        int width = screenWidth();
         int height = getHeight();
         g.setColor(PAPER);
         g.fillRect(0, 0, width, height);

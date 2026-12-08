@@ -46,8 +46,21 @@ final class ReaderCanvas extends Canvas {
         this.font = font;
         this.small = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL);
         setFullScreenMode(true);
-        this.ink = new Ink(font, getWidth());
+        this.ink = new Ink(font, screenWidth());
         this.library = new Library(font, ink.contentWidth());
+    }
+
+    /**
+     * Screen width, with a floor.
+     *
+     * A MIDlet may be constructed before the handset has decided on a display
+     * size, and some firmwares answer 0 there. Allocating a band from that
+     * gives a negative array length, which kills the app during startup with a
+     * message the user cannot act on.
+     */
+    private int screenWidth() {
+        int width = getWidth();
+        return width < 60 ? 240 : width;
     }
 
     Ink ink() {
@@ -163,7 +176,15 @@ final class ReaderCanvas extends Canvas {
     }
 
     protected void paint(Graphics g) {
-        int width = getWidth();
+        try {
+            paintPage(g);
+        } catch (Throwable t) {
+            app.fail(t, "drawing");
+        }
+    }
+
+    private void paintPage(Graphics g) {
+        int width = screenWidth();
         int height = getHeight();
         if (width != ink.width()) {
             // Only reachable if the handset reports a different screen size than
@@ -212,6 +233,14 @@ final class ReaderCanvas extends Canvas {
     }
 
     protected void keyPressed(int key) {
+        try {
+            handleKey(key);
+        } catch (Throwable t) {
+            app.fail(t, "key handling");
+        }
+    }
+
+    private void handleKey(int key) {
         int action = getGameAction(key);
         if (action == Canvas.UP) {
             scroll(-1);

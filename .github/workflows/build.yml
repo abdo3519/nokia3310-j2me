@@ -123,6 +123,47 @@ jobs:
             build/proof/*.png
           if-no-files-found: error
 
+  # Tiny build that walks the same startup path as the reader and prints the
+  # step it reached, so a failure on the handset names itself. Installs over
+  # Bluetooth in seconds, unlike the 800 KB reader.
+  doctor:
+    name: doctor MIDlet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+          chmod +x tools/*.sh
+          ./tools/get-libs.sh
+
+      - name: Icon
+        run: python tools/make_assets.py doctor
+
+      - name: Build doctor MIDlet
+        run: ./tools/build.sh doctor
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doctor-midlet
+          path: |
+            dist/doctor.jar
+            dist/doctor.jad
+          if-no-files-found: error
+
   quran:
     name: quran MIDlet
     runs-on: ubuntu-latest

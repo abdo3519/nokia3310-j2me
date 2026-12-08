@@ -19,6 +19,8 @@ import ar.BitmapFont;
  */
 public class QuranMidlet extends MIDlet {
 
+    static final String VERSION = "0.9.1";
+
     private static final int MENU_BOOKMARK = 0;
     private static final int MENU_CONTENTS = 1;
     private static final int MENU_BOOKMARKS = 2;
@@ -32,28 +34,65 @@ public class QuranMidlet extends MIDlet {
     private String problem;
 
     protected void startApp() throws MIDletStateChangeException {
+        try {
+            start();
+        } catch (Throwable t) {
+            fail(t, Trace.step());
+        }
+    }
+
+    private void start() {
+        Trace.mark("display");
         if (display == null) {
             display = Display.getDisplay(this);
         }
-        if (reader == null) {
-            BitmapFont font;
-            try {
-                font = BitmapFont.load(getClass().getResourceAsStream("/atlas.bin"));
-            } catch (Throwable t) {
-                problem = "no atlas: " + t;
-                display.setCurrent(new AboutCanvas(this, null, problem));
-                return;
-            }
-            store.load();
-            reader = new ReaderCanvas(this, store, font);
-            ink = reader.ink();
-            try {
-                reader.show(store.script, store.surah, store.line);
-            } catch (IOException e) {
-                problem = "open failed: " + e.getMessage();
-            }
+        if (reader != null) {
+            display.setCurrent(reader);
+            return;
         }
+        Trace.mark("atlas");
+        BitmapFont font = null;
+        try {
+            font = BitmapFont.load(getClass().getResourceAsStream("/atlas.bin"));
+        } catch (Throwable t) {
+            problem = "no atlas: " + t;
+        }
+        if (font == null) {
+            display.setCurrent(new FailureCanvas(VERSION, new IOException(problem)));
+            return;
+        }
+        Trace.mark("store");
+        store.load();
+        Trace.mark("reader");
+        reader = new ReaderCanvas(this, store, font);
+        ink = reader.ink();
+        Trace.mark("first page");
+        try {
+            reader.show(store.script, store.surah, store.line);
+        } catch (IOException e) {
+            problem = "open failed: " + e.getMessage();
+            display.setCurrent(new FailureCanvas(VERSION, e));
+            return;
+        }
+        Trace.mark("ready");
         display.setCurrent(reader);
+    }
+
+    /**
+     * Shows a readable reason instead of letting the handset display its own
+     * unhelpful "application error" dialog. Any screen may call this; the
+     * failure screen cannot be dismissed by accident.
+     */
+    void fail(Throwable error, String step) {
+        Trace.mark(step);
+        try {
+            if (display == null) {
+                display = Display.getDisplay(this);
+            }
+            display.setCurrent(new FailureCanvas(VERSION, error));
+        } catch (Throwable ignored) {
+            // Nothing sensible left to try: the MIDlet is already dying.
+        }
     }
 
     protected void pauseApp() {
@@ -96,9 +135,12 @@ public class QuranMidlet extends MIDlet {
 
     void openSurah(int surah) {
         try {
+            Trace.mark("open surah " + surah);
             reader.show(reader.library().getScript(), surah, 0);
-        } catch (IOException e) {
-            problem = "open failed: " + e.getMessage();
+            Trace.mark("ready");
+        } catch (Throwable t) {
+            fail(t, "open surah " + surah);
+            return;
         }
         display.setCurrent(reader);
     }
@@ -107,10 +149,13 @@ public class QuranMidlet extends MIDlet {
         int surah = store.bookmarkSurah(index);
         int ayah = store.bookmarkAyah(index);
         try {
+            Trace.mark("bookmark " + surah + ":" + ayah);
             reader.show(reader.library().getScript(), surah, 0);
             reader.jumpTo(reader.ayahLine(ayah));
-        } catch (IOException e) {
-            problem = "open failed: " + e.getMessage();
+            Trace.mark("ready");
+        } catch (Throwable t) {
+            fail(t, "bookmark " + surah + ":" + ayah);
+            return;
         }
         display.setCurrent(reader);
     }
@@ -138,11 +183,14 @@ public class QuranMidlet extends MIDlet {
     void toggleScript() {
         int other = reader.library().getScript() == Store.UTHMANI ? Store.SIMPLE : Store.UTHMANI;
         try {
+            Trace.mark("script " + other);
             reader.show(other, reader.currentSurah(), reader.ayahLine(reader.currentAyah()));
             store.script = other;
             store.save();
-        } catch (IOException e) {
-            problem = "script failed: " + e.getMessage();
+            Trace.mark("ready");
+        } catch (Throwable t) {
+            fail(t, "script " + other);
+            return;
         }
         display.setCurrent(reader);
     }

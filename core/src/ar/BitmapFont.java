@@ -1,6 +1,5 @@
 package ar;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -57,14 +56,45 @@ public final class BitmapFont {
     }
 
     public static BitmapFont load(InputStream in) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(131072);
-        byte[] buffer = new byte[4096];
-        int read;
-        while ((read = in.read(buffer)) > 0) {
-            out.write(buffer, 0, read);
+        if (in == null) {
+            throw new IOException("atlas not found");
         }
+        byte[] data = readFully(in);
         in.close();
-        return new BitmapFont(out.toByteArray());
+        return new BitmapFont(data);
+    }
+
+    /**
+     * Reads the stream into one exactly-sized array.
+     *
+     * The obvious ByteArrayOutputStream costs the array twice while it grows
+     * (97 KB of atlas becomes a 128 KB buffer plus a 97 KB copy), and on this
+     * handset the heap is small enough that the peak matters. available() gives
+     * the entry size on most MIDP implementations; when it does not, the array
+     * grows by half and is trimmed at the end.
+     */
+    private static byte[] readFully(InputStream in) throws IOException {
+        int guess = in.available();
+        byte[] buffer = new byte[guess < RECORDS ? RECORDS : guess];
+        int length = 0;
+        while (true) {
+            if (length == buffer.length) {
+                byte[] bigger = new byte[buffer.length + (buffer.length >> 1) + 512];
+                System.arraycopy(buffer, 0, bigger, 0, length);
+                buffer = bigger;
+            }
+            int read = in.read(buffer, length, buffer.length - length);
+            if (read <= 0) {
+                break;
+            }
+            length += read;
+        }
+        if (length == buffer.length) {
+            return buffer;
+        }
+        byte[] exact = new byte[length];
+        System.arraycopy(buffer, 0, exact, 0, length);
+        return exact;
     }
 
     public int getEm() {

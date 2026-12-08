@@ -31,17 +31,25 @@ final class AboutCanvas extends Canvas {
         g.setColor(ListCanvas.INK);
         g.setFont(font);
         int y = 8;
-        g.drawString("3310 Quran 0.1.0", 6, y, Graphics.TOP | Graphics.LEFT);
+        g.drawString("3310 Quran " + QuranMidlet.VERSION, 6, y, Graphics.TOP | Graphics.LEFT);
         y += font.getHeight() + 2;
         g.drawString("Amiri bitmap text, 2 scripts", 6, y, Graphics.TOP | Graphics.LEFT);
+        y += font.getHeight() + 2;
+        Runtime runtime = Runtime.getRuntime();
+        g.drawString("heap " + (runtime.freeMemory() / 1024) + "K free of "
+                + (runtime.totalMemory() / 1024) + "K", 6, y, Graphics.TOP | Graphics.LEFT);
         y += font.getHeight() + 2;
         g.drawString("Keys: up/down line, 4/6 page", 6, y, Graphics.TOP | Graphics.LEFT);
         y += font.getHeight() + 2;
         g.drawString("* script  # contents  fire menu", 6, y, Graphics.TOP | Graphics.LEFT);
         y += font.getHeight() + 6;
         if (problem != null) {
-            g.drawString("problem: " + problem, 6, y, Graphics.TOP | Graphics.LEFT);
+            g.drawString(clip("problem: " + problem), 6, y, Graphics.TOP | Graphics.LEFT);
         }
+    }
+
+    private String clip(String text) {
+        return text.length() <= 34 ? text : text.substring(0, 34);
     }
 
     protected void keyPressed(int key) {
